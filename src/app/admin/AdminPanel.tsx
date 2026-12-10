@@ -100,18 +100,24 @@ function RosterRow({ c, disabled }: { c: Row; disabled: boolean }) {
   );
 }
 
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
+
 export function AdminPanel({
   roster,
   lastUpdated,
   canSaveOnline,
   igConfigured,
   isLocal,
+  tokenExpiresAt,
+  tokenDaysLeft,
 }: {
   roster: Row[];
   lastUpdated: string | null;
   canSaveOnline: boolean;
   igConfigured: boolean;
   isLocal: boolean;
+  tokenExpiresAt: string | null;
+  tokenDaysLeft: number | null;
 }) {
   const [collectState, runCollect, collecting] = useActionState(collectNow, {});
   const canSave = canSaveOnline || isLocal;
@@ -130,6 +136,7 @@ export function AdminPanel({
             {roster.length} tracked · {roster.filter((c) => c.status === "active").length} in the house
             {pending > 0 && <span className="font-semibold text-down"> · {pending} need an Instagram handle</span>}
             {lastUpdated && ` · last collection ${new Date(lastUpdated).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST`}
+            {tokenExpiresAt && ` · Instagram token valid until ${fmtDate(tokenExpiresAt)}`}
           </p>
         </div>
         <div className="flex gap-2">
@@ -145,6 +152,18 @@ export function AdminPanel({
       </div>
 
       <Notice state={collectState} />
+      {tokenExpiresAt && tokenDaysLeft !== null && tokenDaysLeft <= 7 && (
+        <div className="rounded-xl bg-down-bg px-3 py-2 text-sm text-down">
+          <strong>
+            {tokenDaysLeft < 0
+              ? `The Instagram token expired on ${fmtDate(tokenExpiresAt)}.`
+              : `The Instagram token expires ${tokenDaysLeft === 0 ? "today" : `in ${tokenDaysLeft} day${tokenDaysLeft === 1 ? "" : "s"}`} (${fmtDate(tokenExpiresAt)}).`}
+          </strong>{" "}
+          {tokenDaysLeft < 0 ? "Collection has stopped until it is renewed." : "Collection stops when it expires."} Renew it on this computer: run{" "}
+          <code>npm run dev</code>, open <code>localhost:3000/setup</code> and log in, then update <code>IG_ACCESS_TOKEN</code> in the GitHub
+          secrets, Cloudflare and Vercel.
+        </div>
+      )}
       {!canSave && (
         <p className="rounded-xl bg-down-bg px-3 py-2 text-sm text-down">Saving is off: set GITHUB_TOKEN (Contents + Actions read/write on this repo) in the Vercel environment variables.</p>
       )}

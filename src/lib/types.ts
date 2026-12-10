@@ -76,6 +76,8 @@ export interface Meta {
   lastUpdated: string | null;
   /** id -> ISO time the profile photo was last downloaded. */
   photos?: Record<string, string>;
+  /** When the Instagram access token stops working (from Meta's debug_token), or null if it never expires. */
+  tokenExpiresAt?: string | null;
 }
 
 export interface Dataset {

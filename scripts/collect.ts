@@ -83,6 +83,20 @@ async function discover(username: string, after?: string): Promise<BDResponse> {
   return (await res.json()) as BDResponse;
 }
 
+/** When the access token expires, per Meta's debug_token; undefined if the lookup fails. */
+async function tokenExpiry(): Promise<string | null | undefined> {
+  try {
+    const url = new URL(`https://graph.facebook.com/${VERSION}/debug_token`);
+    url.searchParams.set("input_token", IG_ACCESS_TOKEN!);
+    url.searchParams.set("access_token", IG_ACCESS_TOKEN!);
+    const j = (await (await fetch(url)).json()) as { data?: { expires_at?: number } };
+    if (!j.data) return undefined;
+    return j.data.expires_at ? new Date(j.data.expires_at * 1000).toISOString() : null;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Instagram CDN URLs expire, so the profile photo is saved locally each run. */
 async function savePhoto(id: string, url: string) {
   const res = await fetch(url);
@@ -192,7 +206,15 @@ async function main() {
     const all = [...posts.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
     for (const c of contestants) write(`posts/${c.id}.json`, all.filter((p) => p.id === c.id));
     rmSync(path.join(DATA, "posts.json"), { force: true });
-    write("meta.json", { source: "instagram", lastUpdated: new Date().toISOString(), photos } satisfies Meta);
+    const expires = await tokenExpiry();
+    const tokenExpiresAt = expires === undefined ? (meta.tokenExpiresAt ?? null) : expires;
+    write("meta.json", { source: "instagram", lastUpdated: new Date().toISOString(), photos, tokenExpiresAt } satisfies Meta);
+    if (tokenExpiresAt) {
+      const days = Math.floor((Date.parse(tokenExpiresAt) - Date.now()) / 86_400_000);
+      // Shows as a yellow annotation on the GitHub Actions run.
+      if (days <= 7) console.log(`::warning::Instagram token expires in ${days} day(s) (${tokenExpiresAt}). Renew it via localhost:3000/setup.`);
+      else console.log(`Instagram token valid until ${tokenExpiresAt.slice(0, 10)} (${days} days).`);
+    }
   }
   console.log(`\n${ok}/${contestants.length} contestants updated for ${today}.`);
   if (failures.length) console.log("Skipped:\n  " + failures.join("\n  "));

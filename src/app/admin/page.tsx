@@ -23,6 +23,9 @@ export default async function AdminPage() {
   const [roster, ds] = await Promise.all([readRoster(), loadDataset()]);
   const latest = new Map<string, number>();
   for (const s of ds.snapshots) latest.set(s.id, s.followers);
+  const tokenExpiresAt = ds.meta.tokenExpiresAt ?? null;
+  // eslint-disable-next-line react-hooks/purity -- per-request page, so reading the clock here is intended.
+  const tokenDaysLeft = tokenExpiresAt ? Math.floor((Date.parse(tokenExpiresAt) - Date.now()) / 86_400_000) : null;
 
   return (
     <AdminPanel
@@ -31,6 +34,8 @@ export default async function AdminPage() {
       canSaveOnline={hasWriteAccess()}
       igConfigured={Boolean(process.env.IG_USER_ID && process.env.IG_ACCESS_TOKEN)}
       isLocal={!process.env.VERCEL}
+      tokenExpiresAt={tokenExpiresAt}
+      tokenDaysLeft={tokenDaysLeft}
     />
   );
 }
